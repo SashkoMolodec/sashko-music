@@ -48,6 +48,10 @@ public class TrackService {
         Optional<Track> found = trackRepository.findByArtistAndTitle(artist, title).stream().findFirst();
         if (found.isPresent()) return found.map(this::toDto);
 
+        if (artist == null) {
+            return Optional.empty();
+        }
+
         // Multi-artist string (e.g. "Medway • Friends") — try each individual name
         List<String> parts = Arrays.stream(artist.split("[•,&/]|feat\\.|ft\\."))
                 .map(String::strip)
