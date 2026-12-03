@@ -54,7 +54,7 @@ public class BandcampSearchClient {
                             (String) r.getOrDefault("title", ""),
                             (String) r.getOrDefault("type", "album"),
                             (String) r.getOrDefault("url", "")))
-                    .filter(r -> !r.title().isEmpty() && !r.url().isEmpty() && "album".equalsIgnoreCase(r.type()))
+                    .filter(r -> !r.title().isEmpty() && !r.url().isEmpty())
                     .limit(10)
                     .toList();
         } catch (Exception e) {
