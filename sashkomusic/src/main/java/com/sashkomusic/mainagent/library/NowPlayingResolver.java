@@ -117,11 +117,18 @@ public class NowPlayingResolver {
             return Optional.empty();
         }
 
+        // The Icecast fallback (Traktor streaming) has no concept of a Navidrome track id — it only
+        // knows the ICY artist/title strings. Without this, every rating button built from an Icecast
+        // "now playing" carries a literal navidromeId of "null" and setRating silently no-ops.
+        String navidromeId = info.navidromeId() != null
+                ? info.navidromeId()
+                : info.artist() != null ? navidromeClient.findTrackIdByArtistAndTitle(info.artist(), info.title()) : null;
+
         TrackDto dto = trackService.findByArtistAndTitleOptional(info.artist(), info.title())
                 .orElseGet(TrackDto::empty);
         if (dto.id() == null) {
             log.info("Playing '{} - {}' is not in the library", info.artist(), info.title());
-            return Optional.of(new NowPlaying(dto, info.navidromeId(), info.artist(), info.title(),
+            return Optional.of(new NowPlaying(dto, navidromeId, info.artist(), info.title(),
                     null, null, null, List.of()));
         }
 
@@ -129,7 +136,7 @@ public class NowPlayingResolver {
         // so the record that leaves this method is plain data.
         Release release = trackRepository.findById(dto.id()).map(Track::getRelease).orElse(null);
         if (release == null) {
-            return Optional.of(new NowPlaying(dto, info.navidromeId(), info.artist(), info.title(),
+            return Optional.of(new NowPlaying(dto, navidromeId, info.artist(), info.title(),
                     null, null, null, List.of()));
         }
         List<String> genres = release.getTags().stream()
@@ -138,7 +145,7 @@ public class NowPlayingResolver {
                 .sorted()
                 .limit(MAX_GENRES)
                 .toList();
-        return Optional.of(new NowPlaying(dto, info.navidromeId(), info.artist(), info.title(),
+        return Optional.of(new NowPlaying(dto, navidromeId, info.artist(), info.title(),
                 release.getId(), release.getTitle(), release.getInitialRelease(), genres));
     }
 }

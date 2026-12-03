@@ -107,7 +107,11 @@ public class NowPlayingFlowService {
                 return List.of(BotResponse.text("рейтинг має бути від 1 до 5"));
             }
 
-            navidromeClient.setRating(navidromeId, rating);
+            if (navidromeId != null && !navidromeId.isBlank() && !"null".equals(navidromeId)) {
+                navidromeClient.setRating(navidromeId, rating);
+            } else {
+                log.warn("Skipping Navidrome setRating for track {}: no navidromeId resolved", trackId);
+            }
 
             return rateTrack(ctx, trackId, rating);
         } catch (NumberFormatException e) {
