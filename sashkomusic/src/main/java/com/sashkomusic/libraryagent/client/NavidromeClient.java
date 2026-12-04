@@ -17,6 +17,7 @@ import java.util.List;
 public class NavidromeClient {
 
     private static final Logger log = LoggerFactory.getLogger(NavidromeClient.class);
+    private static final int STALE_NOW_PLAYING_MINUTES = 15;
 
     private final RestClient restClient;
     private final NavidromeConfig config;
@@ -74,6 +75,13 @@ public class NavidromeClient {
                     !response.subsonicResponse().nowPlaying().entry().isEmpty()) {
 
                 NavidromeNowPlayingResponse.Entry entry = response.subsonicResponse().nowPlaying().entry().getFirst();
+
+                if (entry.minutesAgo() != null && entry.minutesAgo() > STALE_NOW_PLAYING_MINUTES) {
+                    log.info("Ignoring stale Navidrome nowPlaying entry ({} min ago): {} - {}",
+                            entry.minutesAgo(), entry.artist(), entry.title());
+                    return null;
+                }
+
                 log.info("✓ Successfully fetched currently playing track: {} - {}", entry.artist(), entry.title());
                 return new CurrentTrackInfo(entry.id(), entry.artist(), entry.title());
             }
@@ -321,7 +329,7 @@ public class NavidromeClient {
         public record NowPlaying(List<Entry> entry) {
         }
 
-        public record Entry(String id, String path, String artist, String title) {
+        public record Entry(String id, String path, String artist, String title, Integer minutesAgo) {
         }
     }
 
