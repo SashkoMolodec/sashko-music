@@ -11,6 +11,8 @@ import org.jaudiotagger.tag.id3.ID3v24Frames;
 import org.jaudiotagger.tag.id3.framebody.FrameBodyTXXX;
 import org.jaudiotagger.tag.id3.ID3v24Frame;
 import org.jaudiotagger.tag.flac.FlacTag;
+import org.jaudiotagger.tag.mp4.Mp4Tag;
+import org.jaudiotagger.tag.mp4.field.Mp4TagReverseDnsField;
 import org.jaudiotagger.tag.vorbiscomment.VorbisCommentTag;
 import org.jaudiotagger.tag.vorbiscomment.VorbisCommentTagField;
 import org.springframework.stereotype.Service;
@@ -272,6 +274,15 @@ public class AudioTagExtractor {
                     log.trace("Added RATING WMP TXXX frame with value: {}", ratingWmpStr);
                 } catch (Exception e) {
                     log.warn("Could not set RATING WMP TXXX frame: {}", e.getMessage());
+                }
+            } else if (tag instanceof Mp4Tag) {
+                // For M4A/MP4 files - use a "----:com.apple.iTunes:RATING WMP" freeform atom
+                try {
+                    tag.setField(new Mp4TagReverseDnsField(
+                            Mp4TagReverseDnsField.IDENTIFIER, "com.apple.iTunes", "RATING WMP", ratingWmpStr));
+                    log.trace("Set RATING WMP MP4 freeform atom to: {}", ratingWmpStr);
+                } catch (Exception e) {
+                    log.warn("Could not set RATING WMP MP4 freeform atom: {}", e.getMessage());
                 }
             } else {
                 log.debug("Unknown tag type {}, only RATING field will be set", tag.getClass().getName());
