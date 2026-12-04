@@ -30,6 +30,7 @@ import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.InlineKe
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.KeyboardButton;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.KeyboardRow;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
+import org.telegram.telegrambots.meta.exceptions.TelegramApiRequestException;
 import org.telegram.telegrambots.meta.generics.TelegramClient;
 
 import org.slf4j.MDC;
@@ -44,6 +45,7 @@ import java.util.Objects;
 @Slf4j
 public class TelegramChatBot implements SpringLongPollingBot, LongPollingUpdateConsumer {
     private static final int MAX_TEXT_LENGTH = 4096;
+    private static final int MAX_RATE_LIMIT_BACKOFF_SECONDS = 60;
     private static final String FILE_ID_PREFIX = "FILE_ID:";
     private static final String LOCAL_FILE_PREFIX = "LOCAL_FILE:";
     private static final ReplyKeyboardMarkup DEFAULT_REPLY_KEYBOARD = buildDefaultReplyKeyboard();
@@ -232,18 +234,33 @@ public class TelegramChatBot implements SpringLongPollingBot, LongPollingUpdateC
             }
         }
 
+        SendMessage.SendMessageBuilder<?, ?> msgBuilder = SendMessage.builder()
+                .chatId(ctx.chatId())
+                .text(formattedText)
+                .parseMode("HTML")
+                .disableWebPagePreview(true)
+                .replyMarkup(outgoingMarkup);
+        if (ctx.isGroupTopic()) {
+            msgBuilder.messageThreadId(ctx.topicId());
+        }
+
         try {
-            SendMessage.SendMessageBuilder<?, ?> msgBuilder = SendMessage.builder()
-                    .chatId(ctx.chatId())
-                    .text(formattedText)
-                    .parseMode("HTML")
-                    .disableWebPagePreview(true)
-                    .replyMarkup(outgoingMarkup);
-            if (ctx.isGroupTopic()) {
-                msgBuilder.messageThreadId(ctx.topicId());
-            }
             remember(ctx, response, client.execute(msgBuilder.build()));
         } catch (TelegramApiException e) {
+            Integer retryAfter = retryAfterSeconds(e);
+            if (retryAfter != null) {
+                log.warn("⏳ Telegram rate limit hit for [{}], waiting {}s before retrying",
+                        ctx.conversationId(), retryAfter);
+                sleepSeconds(retryAfter);
+                try {
+                    remember(ctx, response, client.execute(msgBuilder.build()));
+                    return;
+                } catch (TelegramApiException rateLimited) {
+                    log.error("❌ Still failed after rate-limit backoff to [{}]: {}",
+                            ctx.conversationId(), rateLimited.getMessage());
+                }
+            }
+
             log.error("❌ Failed to send with HTML parsing to [{}]: {}. Retrying as plain text",
                     ctx.conversationId(), e.getMessage());
 
@@ -261,6 +278,24 @@ public class TelegramChatBot implements SpringLongPollingBot, LongPollingUpdateC
             } catch (TelegramApiException ex) {
                 log.error("❌ Failed to send even as plain text to [{}]: {}", ctx.conversationId(), ex.getMessage());
             }
+        }
+    }
+
+    /** Telegram's flood-control response ("429 Too Many Requests: retry after N") — null for any other failure. */
+    private Integer retryAfterSeconds(TelegramApiException e) {
+        if (e instanceof TelegramApiRequestException reqEx
+                && Integer.valueOf(429).equals(reqEx.getErrorCode())
+                && reqEx.getParameters() != null) {
+            return reqEx.getParameters().getRetryAfter();
+        }
+        return null;
+    }
+
+    private void sleepSeconds(int seconds) {
+        try {
+            Thread.sleep(Math.min(seconds, MAX_RATE_LIMIT_BACKOFF_SECONDS) * 1000L);
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
         }
     }
 
