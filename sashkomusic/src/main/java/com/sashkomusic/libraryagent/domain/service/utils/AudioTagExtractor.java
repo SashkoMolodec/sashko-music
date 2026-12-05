@@ -276,13 +276,15 @@ public class AudioTagExtractor {
                     log.warn("Could not set RATING WMP TXXX frame: {}", e.getMessage());
                 }
             } else if (tag instanceof Mp4Tag) {
-                // For M4A/MP4 files - use a "----:com.apple.iTunes:RATING WMP" freeform atom
+                // For M4A/MP4 files — Traktor itself writes its own rating atom as
+                // "----:com.apple.iTunes:rating wmp" (lower case); MP4 freeform descriptors are
+                // case-sensitive, so matching that exact casing is what makes Traktor read it back.
                 try {
                     tag.setField(new Mp4TagReverseDnsField(
-                            Mp4TagReverseDnsField.IDENTIFIER, "com.apple.iTunes", "RATING WMP", ratingWmpStr));
-                    log.trace("Set RATING WMP MP4 freeform atom to: {}", ratingWmpStr);
+                            Mp4TagReverseDnsField.IDENTIFIER, "com.apple.iTunes", "rating wmp", ratingWmpStr));
+                    log.trace("Set rating wmp MP4 freeform atom to: {}", ratingWmpStr);
                 } catch (Exception e) {
-                    log.warn("Could not set RATING WMP MP4 freeform atom: {}", e.getMessage());
+                    log.warn("Could not set rating wmp MP4 freeform atom: {}", e.getMessage());
                 }
             } else {
                 log.debug("Unknown tag type {}, only RATING field will be set", tag.getClass().getName());
