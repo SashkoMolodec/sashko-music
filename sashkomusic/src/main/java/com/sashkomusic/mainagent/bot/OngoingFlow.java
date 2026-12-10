@@ -14,4 +14,12 @@ public interface OngoingFlow {
 
     /** Handle the next user message in the ongoing dialogue. */
     List<BotResponse> handle(ConversationContext ctx, String input);
+
+    /**
+     * Called before every button press and slash command in this conversation is handled.
+     * A one-shot "type X now" prompt drops its pending state here, so text typed later for some
+     * other reason is not swallowed as its input. Multi-step flows driven by their own buttons
+     * (pickers, paging) keep the default no-op.
+     */
+    default void onOtherInteraction(ConversationContext ctx) {}
 }

@@ -27,4 +27,9 @@ public class CommentInputOngoingFlow implements OngoingFlow {
         }
         return djTagFlowService.handleCommentInput(ctx, input);
     }
+
+    @Override
+    public void onOtherInteraction(ConversationContext ctx) {
+        djTagFlowService.abandonCommentInput(ctx);
+    }
 }

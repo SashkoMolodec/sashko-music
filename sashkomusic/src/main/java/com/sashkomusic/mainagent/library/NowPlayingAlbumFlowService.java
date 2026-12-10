@@ -97,11 +97,12 @@ public class NowPlayingAlbumFlowService {
 
     public List<BotResponse> handleComment(ConversationContext ctx, Long releaseId) {
         commentContextHolder.set(ctx.conversationId(), releaseId);
+        String title = releaseTitle(releaseId);
         var buttons = List.of(
                 BotResponse.ButtonDto.callback("🏷", "LBL_LIST:A:" + releaseId),
                 BotResponse.ButtonDto.callback("✏️", "EDIT_COMMENT:A:" + releaseId)
         );
-        return List.of(BotResponse.withMultiRowButtons("введи комент (додасться до всіх треків альбому):", List.of(buttons)));
+        return List.of(BotResponse.withMultiRowButtons("введи комент (додасться до всіх треків альбому «" + title + "»):", List.of(buttons)));
     }
 
     @Transactional
@@ -117,7 +118,8 @@ public class NowPlayingAlbumFlowService {
         for (Track track : tracks) {
             eventPublisher.publishEvent(new AddCommentTaskEvent(track.getId(), comment, ctx.conversationId()));
         }
-        return List.of(BotResponse.text("✅ комент «%s» додається до %d треків".formatted(comment, tracks.size())));
+        return List.of(BotResponse.text("✅ комент «%s» додається до %d треків альбому «%s»"
+                .formatted(comment, tracks.size(), releaseTitle(releaseId))));
     }
 
     @Transactional
@@ -153,7 +155,14 @@ public class NowPlayingAlbumFlowService {
         for (Track track : tracks) {
             eventPublisher.publishEvent(new ReplaceCommentTaskEvent(track.getId(), comment, ctx.conversationId()));
         }
-        return List.of(BotResponse.text("✅ комент замінюється у %d треків".formatted(tracks.size())));
+        return List.of(BotResponse.text("✅ комент замінюється у %d треків альбому «%s»"
+                .formatted(tracks.size(), releaseTitle(releaseId))));
+    }
+
+    private String releaseTitle(Long releaseId) {
+        return releaseRepository.findById(releaseId)
+                .map(r -> r.getTitle().toLowerCase())
+                .orElse("?");
     }
 
     public List<BotResponse> handleDelete(ConversationContext ctx, Long releaseId) {

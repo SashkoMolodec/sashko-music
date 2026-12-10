@@ -175,6 +175,10 @@ public class DjTagFlowService {
         }
     }
 
+    public void abandonCommentInput(ConversationContext ctx) {
+        djTagContextHolder.deactivateCommentMode(ctx.conversationId());
+    }
+
     public List<BotResponse> handleCommentCancel(ConversationContext ctx) {
         djTagContextHolder.deactivateCommentMode(ctx.conversationId());
         return List.of(BotResponse.text("❌ скасовано"));

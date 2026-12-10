@@ -28,4 +28,9 @@ public class AlbumCommentOngoingFlow implements OngoingFlow {
         }
         return service.applyComment(ctx, input);
     }
+
+    @Override
+    public void onOtherInteraction(ConversationContext ctx) {
+        holder.clear(ctx.conversationId());
+    }
 }

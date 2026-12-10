@@ -18,7 +18,7 @@ public class DjTagContextHolder {
     private final ChatStateStore store;
 
     public void setTrackContext(String conversationId, TrackDto track, String navidromeId, boolean waitingForComment) {
-        store.put(conversationId, FLOW_KEY, new DjTagContext(track, navidromeId, waitingForComment, false));
+        store.put(conversationId, FLOW_KEY, new DjTagContext(track, navidromeId, waitingForComment, false, now()));
         log.debug("Set track context for conversation {}, track {}, waitingForComment={}",
                 conversationId, track.id(), waitingForComment);
     }
@@ -27,7 +27,7 @@ public class DjTagContextHolder {
         DjTagContext existing = getContext(conversationId);
         if (existing != null) {
             store.put(conversationId, FLOW_KEY,
-                    new DjTagContext(existing.track, existing.navidromeId, true, false));
+                    new DjTagContext(existing.track, existing.navidromeId, true, false, now()));
             log.debug("Activated comment mode for conversation {}, track {}", conversationId, existing.track.id());
         } else {
             log.warn("Cannot activate comment mode for conversation {} - no track context", conversationId);
@@ -38,7 +38,7 @@ public class DjTagContextHolder {
         DjTagContext existing = getContext(conversationId);
         if (existing != null) {
             store.put(conversationId, FLOW_KEY,
-                    new DjTagContext(existing.track, existing.navidromeId, true, true));
+                    new DjTagContext(existing.track, existing.navidromeId, true, true, now()));
             log.debug("Activated replace mode for conversation {}, track {}", conversationId, existing.track.id());
         } else {
             log.warn("Cannot activate replace mode for conversation {} - no track context", conversationId);
@@ -49,13 +49,19 @@ public class DjTagContextHolder {
         DjTagContext existing = getContext(conversationId);
         if (existing != null && existing.waitingForComment) {
             store.put(conversationId, FLOW_KEY,
-                    new DjTagContext(existing.track, existing.navidromeId, false, false));
+                    new DjTagContext(existing.track, existing.navidromeId, false, false, existing.commentRequestedAtMillis));
         }
     }
 
     public boolean isWaitingForComment(String conversationId) {
         DjTagContext ctx = getContext(conversationId);
-        return ctx != null && ctx.waitingForComment;
+        if (ctx == null || !ctx.waitingForComment) return false;
+        if (CommentInputTtl.isExpired(ctx.commentRequestedAtMillis)) {
+            log.info("Track comment prompt for track {} in {} expired — dropping it", ctx.trackId(), conversationId);
+            deactivateCommentMode(conversationId);
+            return false;
+        }
+        return true;
     }
 
     public DjTagContext getContext(String conversationId) {
@@ -77,7 +83,16 @@ public class DjTagContextHolder {
         clearContext(event.conversationId());
     }
 
-    public record DjTagContext(TrackDto track, String navidromeId, boolean waitingForComment, boolean replaceMode) {
+    private static long now() {
+        return System.currentTimeMillis();
+    }
+
+    /**
+     * {@code commentRequestedAtMillis} — when the "type your comment" prompt opened; the prompt expires
+     * after {@link CommentInputTtl#TTL}. 0 for rows written before it existed — those count as expired.
+     */
+    public record DjTagContext(TrackDto track, String navidromeId, boolean waitingForComment, boolean replaceMode,
+                               long commentRequestedAtMillis) {
         public Long trackId() {
             return track.id();
         }

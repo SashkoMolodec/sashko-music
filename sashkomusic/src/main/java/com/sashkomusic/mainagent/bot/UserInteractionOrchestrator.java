@@ -73,6 +73,8 @@ public class UserInteractionOrchestrator {
             if (!rawInput.startsWith("/")) {
                 var res = processOngoingFlow(ctx, rawInput);
                 if (!res.isEmpty()) return res;
+            } else {
+                notifyOtherInteraction(ctx);
             }
 
             List<BotResponse> res = processUserCommands(ctx, rawInput);
@@ -105,7 +107,15 @@ public class UserInteractionOrchestrator {
     }
 
     public List<BotResponse> handleCallback(ConversationContext ctx, String data, Integer messageId) {
+        // Before dispatch: a button that opens a prompt (💬) re-opens it in its own handler.
+        notifyOtherInteraction(ctx);
         return callbackDispatcher.dispatch(ctx, data, messageId);
+    }
+
+    private void notifyOtherInteraction(ConversationContext ctx) {
+        for (OngoingFlow flow : ongoingFlows) {
+            flow.onOtherInteraction(ctx);
+        }
     }
 
     public List<BotResponse> handleUserPhoto(ConversationContext ctx, List<PhotoSize> photoSizes, String caption) {
